@@ -113,7 +113,18 @@ def receber():
     for entry in data.get("entry", []):
         for change in entry.get("changes", []):
             value = change.get("value", {})
-            for msg in value.get("messages", []):
+            mensagens = value.get("messages", [])
+            if mensagens:
+                metadata = value.get("metadata") or {}
+                recebido = metadata.get("phone_number_id") if isinstance(metadata, dict) else None
+                # IDs da Meta são numéricos: não registrar texto arbitrário do webhook.
+                recebido = recebido if isinstance(recebido, str) and recebido.isascii() and recebido.isdigit() else None
+                configurado = sender.PHONE_ID if sender.PHONE_ID and sender.PHONE_ID.isascii() and sender.PHONE_ID.isdigit() else None
+                estado = ("indisponivel" if not recebido or not configurado else
+                          "igual" if recebido == configurado else "diferente")
+                log.info("diagnostico webhook phone_number_id recebido=%s configurado=%s comparacao=%s",
+                         recebido or "indisponivel", configurado or "indisponivel", estado)
+            for msg in mensagens:
                 try:
                     processar(msg, value)
                 except Exception:
